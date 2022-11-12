@@ -1,9 +1,3 @@
----
-title: "TRD_genetic_github"
-output: html_document
-date: '2022-11-02'
----
-
 # TRD_GWAS
 GWAS of ECT-based predicted TRD
 

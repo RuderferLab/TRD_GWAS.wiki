@@ -1,3 +1,9 @@
+---
+title: "TRD_genetic_github"
+output: html_document
+date: '2022-11-02'
+---
+
 # TRD_GWAS
 GWAS of ECT-based predicted TRD
 
@@ -18,19 +24,19 @@ sumstat_path=/data/ruderferlab/projects/trd # edit for path to summary statistic
 outpath=/data/ruderferlab/projects/trd/results/meta/202205_updated_MVP_MGB_VU # edit for path for output
 
 # input for VUMC model meta-analysis
-file1=$sumstat_path/geisinger.trd.vumc_model.sumstat 
-file2=$sumstat_path/trd_202205_MEGA_EUR_v3_normvu.qt.sumstat
-file3=$sumstat_path/MGB.trd.vumc_model.sumstat
-file4=$sumstat_path/MVP.trd.v4.vumc_model.sumstat
+file1=$sumstat_path/geisinger.trd.vumc_model.sumstat.gz
+file2=$sumstat_path/vu.mega_eur.trd.vumc_model.sumstat.gz
+file3=$sumstat_path/MGB.trd.vumc_model.sumstat.gz
+file4=$sumstat_path/MVP.trd.v4.vumc_model.sumstat.gz
 meta1_out=${outpath}/202205_updated_MVP_MGB_VU_normvu
 
 sh metal_script.sh outpath file1 file2 file3 file4 meta1_out
 
 # input for MGB model meta-analysis
-file1=$sumstat_path/geisinger.trd.mgh_model.sumstat
-file2=$sumstat_path/trd_202205_MEGA_EUR_v3_normmgh.qt.sumstat
-file3=$sumstat_path/MGB.trd.mgh_model.sumstat
-file4=$sumstat_path/MVP.trd.v4.mgh_model.sumstat
+file1=$sumstat_path/geisinger.trd.mgh_model.sumstat.gz
+file2=$sumstat_path/vu.mega_eur.trd.mgh_model.sumstat.gz
+file3=$sumstat_path/MGB.trd.mgh_model.sumstat.gz
+file4=$sumstat_path/MVP.trd.v4.mgh_model.sumstat.gz
 meta2_out=${outpath}/202205_updated_MVP_MGB_VU_normmgh
 
 sh metal_script.sh outpath file1 file2 file3 file4 meta2_out
@@ -43,7 +49,7 @@ Sample script for meta-analysis using METAL and PLINK are in `metal_LOO.sh`
 
 ```{bash}
 # Define output path
-outpath=/data/ruderferlab/projects/biovu/trd/results/meta/202205_updated_MVP_MGB_VU/LOO
+outpath=${outpath}/results/meta/202205_updated_MVP_MGB_VU/LOO
 
 # LOO MVP
 file1=$sumstat_path/geisinger.trd.vumc_model.sumstat 
@@ -214,12 +220,14 @@ ggsave("GWS_chr22_forest_plot_only_meta.pdf", width=9, height=4.5)
 ```
 
 # Step 3: Heritability estimate of meta-analysis and genetic correlations
-## 3.1 LDSC heritability estimate
+## 3.1 LDSC SNP-heritability estimation 
+SNP-h2 estimation of both meta-analysis files and individual cohort GWAS using `obsv_h2.sh`
 ```{bash}
 # define path to meta-analysis
 model=mgh
 name=202205_updated_MVP_MGB_VU_norm${model}
-file=/data/ruderferlab/projects/biovu/trd/results/meta/202205_updated_MVP_MGB_VU/${name}.meta.0.8n.ivw
+outpath=/data/ruderferlab/projects/biovu/trd # modify for local outpath
+file=${outpath}/results/meta/202205_updated_MVP_MGB_VU/${name}.meta.0.8n.ivw
 
 ldsc=/data/ruderferlab/software/ldsc
 module load Anaconda2
@@ -228,18 +236,61 @@ python ${ldsc}/munge_sumstats.py \
 --merge-alleles ${ldsc}/ref/w_hm3.snplist \
 --sumstats ${file} \
 --N-col NMISS \
---out /data/ruderferlab/projects/biovu/trd/results/ldsc/${name}
+--out ${outpath}/results/ldsc/${name}
 
-# Heritability and rg
-# H2
+# Heritability estimation of meta-analysis files
 python ${ldsc}/ldsc.py \
---h2 /data/ruderferlab/projects/biovu/trd/results/ldsc/${name}.sumstats.gz \
+--h2 ${outpath}/results/ldsc/${name}.sumstats.gz \
 --ref-ld-chr ${ldsc}/ref/eur_w_ld_chr/ \
 --w-ld-chr ${ldsc}/ref/eur_w_ld_chr/ \
---out /data/ruderferlab/projects/biovu/trd/results/ldsc/${name}_obsv_h2
+--out ${outpath}/results/ldsc/${name}_obsv_h2
 
+# SNP-h2 of the individual studies
+file=$1
+name=$2
 
-cd /data/ruderferlab/projects/biovu/trd/results/ldsc
+ldsc=/data/ruderferlab/software/ldsc
+module load Anaconda2
+
+python ${ldsc}/munge_sumstats.py \
+--merge-alleles ${ldsc}/ref/w_hm3.snplist \
+--sumstats ${file} \
+--N-col NMISS \
+--out ${outpath}/results/ldsc/${name}
+
+python ${ldsc}/ldsc.py \
+--h2 ${outpath}/results/ldsc/${name}.sumstats.gz \
+--ref-ld-chr ${ldsc}/ref/eur_w_ld_chr/ \
+--w-ld-chr ${ldsc}/ref/eur_w_ld_chr/ \
+--out ${outpath}/results/ldsc/${name}_obsv_h2
+
+# VUMC model individual cohort SNP-h2 estimation
+file1=$sumstat_path/geisinger.trd.vumc_model.sumstat.gz
+file2=$sumstat_path/vu.mega_eur.trd.vumc_model.sumstat.gz
+file3=$sumstat_path/MGB.trd.vumc_model.sumstat.gz
+file4=$sumstat_path/MVP.trd.v4.vumc_model.sumstat.gz
+
+sh ${outpath}/scripts/obsv_h2.sh $file1 geisinger.trd.vumc_model
+sh ${outpath}/scripts/obsv_h2.sh $file2 vu.mega_eur.trd.vumc_model
+sh ${outpath}/scripts/obsv_h2.sh $file3 MGB.trd.vumc_model
+sh ${outpath}/scripts/obsv_h2.sh $file4 MVP.trd.v4.vumc_model
+
+# MGB model individual cohort SNP-h2 estimation
+file1=$sumstat_path/geisinger.trd.mgh_model.sumstat.gz
+file2=$sumstat_path/vu.mega_eur.trd.mgh_model.sumstat.gz
+file3=$sumstat_path/MGB.trd.mgh_model.sumstat.gz
+file4=$sumstat_path/MVP.trd.v4.mgh_model.sumstat.gz
+
+sh ${outpath}/scripts/obsv_h2.sh $file1 geisinger.trd.mgh_model
+sh ${outpath}/scripts/obsv_h2.sh $file2 vu.mega_eur.trd.mgh_model
+sh ${outpath}/scripts/obsv_h2.sh $file3 MGB.trd.mgh_model
+sh ${outpath}/scripts/obsv_h2.sh $file4 MVP.trd.v4.mgh_model
+```
+## 3.2 Genetic correlation with other TRD summary statistics, and publicly available psychiatric and non-psychiatric traits
+List of PMID of source of each trait and summary statistics are listed in the manuscript Supplementary Tables.
+
+```
+cd ${outpath}/results/ldsc
 
 # Other TRD
 python ${ldsc}/ldsc.py \
@@ -254,52 +305,130 @@ cd /data/ruderferlab/projects/suicide/results/ldsc/sumstats/pgc_gwas/
 python ${ldsc}/ldsc.py \
 --ref-ld-chr ${ldsc}/ref/eur_w_ld_chr/ \
 --w-ld-chr ${ldsc}/ref/eur_w_ld_chr/ \
---rg /data/ruderferlab/projects/biovu/trd/results/ldsc/${name}.sumstats.gz,pgc_mdd_2018_ex23andme.sumstats.gz,pgc_depsx_mdd_2019_exUKB_23andme.sumstats.gz,daner_bip_pgc3_nm.ldsc.sumstats.gz,pgc3_scz_neff.sumstats.gz,pgc_ed_AN2.2019-07.sumstats.gz,pgc_asd_2017.sumstats.gz,pgc_ocd_2017.sumstats.gz,pgc_ts_tourette_2018.sumstats.gz,pgc_adhd_2017.sumstats.gz,pgc_ptsd_2019.sumstats.gz,pgc_aud_2018.sumstats.gz,pgc_alcdep_2018.sumstats.gz,pgc_aud_t_2018.sumstats.gz,pgc_aud_c_2018.sumstats.gz,pgc_aud_p_2018.sumstats.gz,pgc_cannabis_2018.sumstats.gz,pgc_cdg_2019.sumstats.gz,pgc_risk.sumstats.gz,edu_attainment_2018.sumstats.gz,../neff/daner_isgc_mvp_EUR_062821.neff.sumstats.gz,self-harm_behavior.sumstats.gz,self-harm_ideation.sumstats.gz,insomnia.sumstats.gz,self-harm_ideation_after_LMMtoLog_Neff.sumstats.gz \
---out /data/ruderferlab/projects/biovu/trd/results/ldsc/${name}_psych_rg
+--rg ${outpath}/results/ldsc/${name}.sumstats.gz,pgc_mdd_2018_ex23andme.sumstats.gz,pgc_depsx_mdd_2019_exUKB_23andme.sumstats.gz,daner_bip_pgc3_nm.ldsc.sumstats.gz,pgc3_scz_neff.sumstats.gz,pgc_ed_AN2.2019-07.sumstats.gz,pgc_asd_2017.sumstats.gz,pgc_ocd_2017.sumstats.gz,pgc_ts_tourette_2018.sumstats.gz,pgc_adhd_2017.sumstats.gz,pgc_ptsd_2019.sumstats.gz,pgc_aud_2018.sumstats.gz,pgc_alcdep_2018.sumstats.gz,pgc_aud_t_2018.sumstats.gz,pgc_aud_c_2018.sumstats.gz,pgc_aud_p_2018.sumstats.gz,pgc_cannabis_2018.sumstats.gz,pgc_cdg_2019.sumstats.gz,pgc_risk.sumstats.gz,edu_attainment_2018.sumstats.gz,../neff/daner_isgc_mvp_EUR_062821.neff.sumstats.gz,self-harm_behavior.sumstats.gz,self-harm_ideation.sumstats.gz,insomnia.sumstats.gz,self-harm_ideation_after_LMMtoLog_Neff.sumstats.gz \
+--out ${outpath}/results/ldsc/${name}_psych_rg
 
 # non-psych
 python ${ldsc}/ldsc.py \
---rg /data/ruderferlab/projects/biovu/trd/results/ldsc/${name}.sumstats.gz,neuroticism_2016.sumstats.gz,intelligence_2018.sumstats.gz,cig_per_day_2019.sumstats.gz,drinks_per_week_2019.sumstats.gz,t2dm_2017.sumstats.gz,ukbb_income.sumstats.gz,Whradjbmi_eur.giant-ukbb.combined.2018.sumstats.gz,bmi_eur_giant-ukbb_combined_2018.sumstats.gz \
+--rg ${outpath}/results/ldsc/${name}.sumstats.gz,neuroticism_2016.sumstats.gz,intelligence_2018.sumstats.gz,cig_per_day_2019.sumstats.gz,drinks_per_week_2019.sumstats.gz,t2dm_2017.sumstats.gz,ukbb_income.sumstats.gz,Whradjbmi_eur.giant-ukbb.combined.2018.sumstats.gz,bmi_eur_giant-ukbb_combined_2018.sumstats.gz \
 --ref-ld-chr ${ldsc}/ref/eur_w_ld_chr/ \
 --w-ld-chr ${ldsc}/ref/eur_w_ld_chr/ \
---out /data/ruderferlab/projects/biovu/trd/results/ldsc/${name}_nonpsych_rg
+--out ${outpath}/results/ldsc/${name}_nonpsych_rg
+```
+## 3.3 Plotting genetic correlations (rgs)
+Compile the genetic correlations and store into csv. Sample in `trd_cond_bmi_rgs.csv`
 
-# SNP-h2 of the individual studies
+### Compare rgs between TRD and MGB model 
+```{R}
+library(data.table); library(stringr); library(dplyr); library(ggplot2)
+setwd("~/OneDrive - Vanderbilt/Ruderferlab/TRD/trd_20210409")
+#setwd("C:/Users/Jay Kang/OneDrive - Vanderbilt/Ruderferlab/TRD/trd_20210409")
+#df = fread("~/trd/results/ldsc/trd_meta_psych_rg.txt")
+df = fread("trd_cond_bmi_rgs.csv")
+
+df$p1 <- factor(df$p1, levels=unique(df$p1[rev(order(df$p1))]))
+df$p2 <- factor(df$p2, levels=unique(df$p2[rev(order(df$group))]))
+df$p2 <- factor(df$p2, levels(df$p2)[c(1:10,23:26,11:18,19:22,27:29)])
+df$group <- as.factor(df$group)
+df$group <- factor(df$group, levels(df$group)[c(1,3,4,2,5,6,7,8)])
+
+# just VUMC and MGB models
+df2=df[p1 == "MGB" | p1 == "VUMC"]
+bold.p2 <- c('Educational attainment', 'BMI (EUR)', 'Type 2 diabetes', 'Neuroticism', 'Drinks per week', 'AUDIT-C', 'AUDIT-T', 'Marijuana use')
+vec_font <- ifelse(levels(df2$p2) %in% bold.p2, "bold", "plain")
+
+p=ggplot(df2, aes(p2, rg, label=formatC(p, format="e",digits = 2))) +
+  theme(axis.text.y = element_text(face=vec_font), panel.background = element_rect(fill="white"), 
+        panel.grid.major = element_line(color="gray90"), panel.grid.minor = element_line(color="gray95"),
+        panel.border = element_rect(linetype = "solid", fill = NA))+
+  geom_errorbar(
+    aes(ymin = rg-se, ymax = rg+se, color = as.factor(p1)),
+    position = position_dodge(0.4), width = 0.2
+    )+
+  geom_point(aes(color = p1), position = position_dodge(0.4),size=2) +
+  #geom_point(data=df2[p <0.05/29] , color = "white", position = position_dodge(0.4),size=2) +
+  #geom_text(data=df2[which(p <0.05/27)],nudge_x = 0.4, hjust = "outward", nudge_y = 3E-3, colour = "navy",size=3) +
+  #geom_pointrange(data=df2[p<0.05/29], col = as.factor(df2$p1), position = position_dodge(0.4),size=2)+
+  scale_color_manual(values = c("#E7B800","#00AFBB"))+
+  xlab(" ")+ylab("Genetic correlation (rg)")+
+  labs(color = "TRD Model")+
+  #scale_x_discrete(labels= function(x) highlight(x, "Educational attainment|BMI (EUR)|Type 2 diabetes|Neuroticism|Drinks per week|AUDIT-C|AUDIT-T"))+
+  ylim(-1, 1.1)+coord_flip()
+plot(p)
+plot(p+facet_grid (as.factor(df2$group), scales = "free_y", space = "free_y"))
++theme(strip.background = element_rect(colour = "black"))
+```
+### Compare rgs between VUMC or MGB model before and after BMI conditioning
+```
+# to edit each model and after BMI conditioning
+df2=df[p1 == "MGB" | p1 == "MGB_cond_BMI"]
+p=ggplot(df2, aes(p2, rg, label=formatC(p, format="e",digits = 2))) +
+  theme(axis.text.y = element_text(), panel.background = element_rect(fill="white"),
+        panel.grid.major = element_line(color="gray90"), panel.grid.minor = element_line(color="gray95"),
+        panel.border = element_rect(linetype = "solid", fill = NA))+
+  geom_errorbar(
+    aes(ymin = rg-se, ymax = rg+se, color = as.factor(p1)),
+    position = position_dodge(0.4), width = 0.2
+    )+
+  geom_point(aes(color = p1), position = position_dodge(0.4),size=2) +
+  scale_color_manual(values = c("#00AFBB","#015b61"))+
+  xlab(" ")+ylab("Genetic correlation (rg)")+
+  labs(color = "TRD Model")+
+  #scale_x_discrete(labels= function(x) highlight(x, "Educational attainment|BMI (EUR)|Type 2 diabetes|Neuroticism|Drinks per week|AUDIT-C|AUDIT-T"))+
+  ylim(-1, 1.1)+coord_flip()
+plot(p)
+plot(p+facet_grid (as.factor(df2$group), scales = "free_y", space = "free_y"))+theme(strip.background = element_rect(colour = "black"))
+
+df3=df[p1 == "VUMC" | p1 == "VUMC_cond_BMI"]
+p=ggplot(df3, aes(p2, rg, label=formatC(p, format="e",digits = 2))) +
+  theme(axis.text.y = element_text(), panel.background = element_rect(fill="white"), 
+        panel.grid.major = element_line(color="gray90"), panel.grid.minor = element_line(color="gray95"),
+        panel.border = element_rect(linetype = "solid", fill = NA))+
+  geom_errorbar(
+    aes(ymin = rg-se, ymax = rg+se, color = as.factor(p1)),
+    position = position_dodge(0.4), width = 0.2
+    )+
+  geom_point(aes(color = p1), position = position_dodge(0.4),size=2) +
+  scale_color_manual(values = c("#E7B800","#826803"))+
+  xlab(" ")+ylab("Genetic correlation (rg)")+
+  labs(color = "TRD Model")+
+  #scale_x_discrete(labels= function(x) highlight(x, "Educational attainment|BMI (EUR)|Type 2 diabetes|Neuroticism|Drinks per week|AUDIT-C|AUDIT-T"))+
+  ylim(-1, 1.1)+coord_flip()
+plot(p)
+plot(p+facet_grid (as.factor(df2$group), scales = "free_y", space = "free_y"))+theme(strip.background = element_rect(colour = "black"))
+```
+
+# Step 4: PRS association analyses
+## 4.1 PRS of meta-analysis
+LOO_${site} where summary statistic of site among VUMC, MGB, and MVP is excluded from meta-analysis. Geisinger is not excluded for \
+ie) LOO_VUMC
+## 4.2 PRS of psychiatric traits within VUMC and MGB cohort
+PRS weights are generated from the most recent publicly available PGC GWAS of Depression, Bipolar Disorder, and Schizophrenia. PMID of studies used are available in Supplementary Tables.
+
+Sample script of generating PRS from PRSCS using PGC sumstat:
+```{bash}
+# Generating PRS weights
 file=$1
 name=$2
+N=$3
+GWAS_outpath=/data/ruderferlab/resources/gwas/summary_stats/pgc/
 
-ldsc=/data/ruderferlab/software/ldsc
-module load Anaconda2
+for((i = 1; i < 23; i++)){
+nohup python ~/software/PRScs/PRScs.py \
+    --ref_dir /data/ruderferlab/software/PRScs/ldblk_1kg_eur \
+    --bim_prefix=/data/ruderferlab/projects/biovu/data/geno/MEGAV3_0504_2022.EUR.WG \
+    --sst_file=${file} \
+    --n_gwas=${N} \
+    --phi=1e-2 \
+    --chrom ${i} \
+    --out_dir=${out} &
+}
 
-python ${ldsc}/munge_sumstats.py \
---merge-alleles ${ldsc}/ref/w_hm3.snplist \
---sumstats ${file} \
---N-col NMISS \
---out /data/ruderferlab/projects/biovu/trd/results/ldsc/${name}
-
-python ${ldsc}/ldsc.py \
---h2 /data/ruderferlab/projects/biovu/trd/results/ldsc/${name}.sumstats.gz \
---ref-ld-chr ${ldsc}/ref/eur_w_ld_chr/ \
---w-ld-chr ${ldsc}/ref/eur_w_ld_chr/ \
---out /data/ruderferlab/projects/biovu/trd/results/ldsc/${name}_obsv_h2
-
-file1=/data/ruderferlab/projects/biovu/trd/data/geisinger.trd.vumc_model.sumstat 
-file2=/data/ruderferlab/projects/biovu/trd/results/gwas/trd_202205_normvu/trd_202205_MEGA_EUR_v3_normvu.qt.sumstat
-file3=/data/ruderferlab/projects/biovu/trd/data/MGB.trd.vumc_model.sumstat
-file4=/data/ruderferlab/projects/biovu/trd/data/MVP.trd.v4.vumc_model.sumstat
-
-nohup sh /data/ruderferlab/projects/biovu/trd/scripts/obsv_h2.sh $file1 geisinger.trd.vumc_model &
-nohup sh /data/ruderferlab/projects/biovu/trd/scripts/obsv_h2.sh $file2 trd_202205_MEGA_EUR_v3_normvu &
-nohup sh /data/ruderferlab/projects/biovu/trd/scripts/obsv_h2.sh $file3 MGB.trd.vumc_model &
-nohup sh /data/ruderferlab/projects/biovu/trd/scripts/obsv_h2.sh $file4 MVP.trd.v4.vumc_model &
-
-file1=/data/ruderferlab/projects/biovu/trd/data/geisinger.trd.mgh_model.sumstat
-file2=/data/ruderferlab/projects/biovu/trd/results/gwas/trd_202205_normmgh/trd_202205_MEGA_EUR_v3_normmgh.qt.sumstat
-file3=/data/ruderferlab/projects/biovu/trd/data/MGB.trd.mgh_model.sumstat
-file4=/data/ruderferlab/projects/biovu/trd/data/MVP.trd.v4.mgh_model.sumstat
-
-nohup sh /data/ruderferlab/projects/biovu/trd/scripts/obsv_h2.sh $file1 geisinger.trd.mgh_model &
-nohup sh /data/ruderferlab/projects/biovu/trd/scripts/obsv_h2.sh $file2 trd_202205_MEGA_EUR_v3_normmgh &
-nohup sh /data/ruderferlab/projects/biovu/trd/scripts/obsv_h2.sh $file3 MGB.trd.mgh_model &
-nohup sh /data/ruderferlab/projects/biovu/trd/scripts/obsv_h2.sh $file4 MVP.trd.v4.mgh_model &
+# Generating PRS per genotyped person
+plink1.9 \
+    --bfile /data/ruderferlab/projects/biovu/data/geno/MEGAV3_0504_2022.EUR.WG \
+    --score ~/projects/biovu/data/prscs/${name}/${name}.prscs.scores 2 4 6 \
+    --out $out/${name}.mega_eur_v3.prscs
 ```
+
+

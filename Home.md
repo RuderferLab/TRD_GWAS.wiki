@@ -392,44 +392,6 @@ plot(p)
 plot(p+facet_grid (as.factor(df2$group), scales = "free_y", space = "free_y"))+theme(strip.background = element_rect(colour = "black"))
 ```
 
-# Step 4: PRS association analyses
-## 4.1 PRS of meta-analysis
-LOO_${site} where summary statistic of site among VUMC, MGB, and MVP is excluded from meta-analysis. Geisinger is not excluded for \
-ie) LOO_VUMC
-
-## 4.2 Generating PRS of psychiatric traits within VUMC and MGB cohort
-PRS weights are generated using PRSCS from the most recent publicly available PGC GWAS of Depression, Bipolar Disorder, and Schizophrenia. PMID of studies used are available in Supplementary Tables.
-
-Sample script of generating PRS from PRSCS using PGC sumstat:
-```{bash}
-# Generating PRS weights
-file=$1
-name=$2
-N=$3
-out=$4
-
-for((i = 1; i < 23; i++)){
-python ~/software/PRScs/PRScs.py \
-    --ref_dir /data/ruderferlab/software/PRScs/ldblk_1kg_eur \
-    --bim_prefix=/data/ruderferlab/projects/biovu/data/geno/MEGAV3_0504_2022.EUR.WG \
-    --sst_file=${file} \
-    --n_gwas=${N} \
-    --phi=1e-2 \
-    --chrom ${i} \
-    --out_dir=${out}
-}
-
-cat ${name}.prscs_weights_pst_eff_a1_b0.5_phi1e-02_chr* >> ${name}.prscs.scores
-
-# Generating PRS per genotyped person
-plink1.9 \
-    --bfile /data/ruderferlab/projects/biovu/data/geno/MEGAV3_0504_2022.EUR.WG \
-    --score ${name}.prscs.scores 2 4 6 \
-    --out $out/${name}.mega_eur_v3.prscs &
-
-```
-## 4.3 Association of PRS with TRD prediction scores
-
 
 
 
